@@ -33,6 +33,23 @@ function fmtRem(n) {
   return n.toFixed(3) + 'rem'
 }
 
+function CopyIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="2" width="6" height="4" rx="1"/>
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+    </svg>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  )
+}
+
 function SunIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -53,6 +70,7 @@ function MoonIcon() {
 export default function App() {
   const [fontIdx, setFontIdx] = useState(0)
   const [ratioIdx, setRatioIdx] = useState(4)
+  const [baseSize, setBaseSize] = useState(16)
   const [copied, setCopied] = useState(false)
   const [dark, setDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -70,7 +88,10 @@ export default function App() {
 
   function copyAll() {
     const vars = scale.map(({ token, size }) => `  --text-${token}: ${fmtRem(size)};`).join('\n')
-    navigator.clipboard.writeText(`:root {\n${vars}\n}`).then(() => {
+    const root = baseSize !== 16
+      ? `:root {\n  font-size: ${baseSize}px;\n${vars}\n}`
+      : `:root {\n${vars}\n}`
+    navigator.clipboard.writeText(root).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     })
@@ -81,9 +102,6 @@ export default function App() {
       <aside className="config">
         <div className="config-header">
           <h1>Typographic Scale Generator</h1>
-          <button className="btn-theme" onClick={toggleDark} aria-label="Toggle dark mode">
-            {dark ? <SunIcon /> : <MoonIcon />}
-          </button>
         </div>
           <div className="field">
             <label htmlFor="font">Font Family</label>
@@ -114,12 +132,26 @@ export default function App() {
           </div>
 
           <div className="field">
-            <label>Base Size</label>
-            <span className="fixed-value">16px / 1rem</span>
+            <label htmlFor="base-size">Base Size</label>
+            <div className="base-size-wrap">
+              <input
+                id="base-size"
+                type="number"
+                min="12"
+                max="24"
+                value={baseSize}
+                onChange={e => {
+                  const v = parseInt(e.target.value, 10)
+                  if (!isNaN(v)) setBaseSize(Math.min(24, Math.max(12, v)))
+                }}
+                className="base-size-input"
+              />
+              <span className="base-size-unit">px</span>
+            </div>
           </div>
 
-          <button className="btn-copy-all" onClick={copyAll}>
-            {copied ? '✓ Copied!' : 'Copy as CSS'}
+          <button className="btn-theme" onClick={toggleDark} aria-label="Toggle dark mode">
+            {dark ? <SunIcon /> : <MoonIcon />}
           </button>
         </aside>
 
@@ -130,21 +162,25 @@ export default function App() {
             <thead>
               <tr>
                 <th>Token</th>
-                <th>Size</th>
-                <th>px</th>
-                <th>Line height</th>
+                <th className="col-hide-mobile-size">Size</th>
+                <th className="col-hide-mobile">px</th>
+                <th className="col-hide-mobile">Line height</th>
                 <th>Preview</th>
               </tr>
             </thead>
             <tbody>
               {scale.map(({ token, size, lh }) => (
                 <tr key={token} data-base={token === 'base' ? '' : undefined}>
-                  <td className="col-token">--text-{token}</td>
-                  <td className="col-size">{fmtRem(size)}</td>
-                  <td className="col-size">{Math.round(size * 16)}px</td>
-                  <td className="col-lh">{lh}</td>
+                  <td className="col-token">
+                    --text-{token}
+                    <span className="col-token-size">{fmtRem(size)}</span>
+                    <span className="col-token-lh">{lh}</span>
+                  </td>
+                  <td className="col-size col-hide-mobile-size">{fmtRem(size)}</td>
+                  <td className="col-size col-hide-mobile">{Math.round(size * baseSize)}px</td>
+                  <td className="col-lh col-hide-mobile">{lh}</td>
                   <td className="col-preview">
-                    <span style={{ fontFamily: font.stack, fontSize: `${size}rem`, lineHeight: lh }}>
+                    <span style={{ fontFamily: font.stack, fontSize: `${size * baseSize}px`, lineHeight: lh }}>
                       The quick brown fox jumps over the lazy dog
                     </span>
                   </td>
@@ -155,6 +191,11 @@ export default function App() {
           </div>
           </div>
         </main>
+
+      <button className={`fab${copied ? ' fab--done' : ''}`} onClick={copyAll} aria-label="Copy as CSS">
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        <span>{copied ? 'Copied!' : 'Copy as CSS'}</span>
+      </button>
     </div>
   )
 }
